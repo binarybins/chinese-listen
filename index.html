@@ -139,12 +139,23 @@ sl.onclick=()=>setRate(0.7,sl,nm);nm.onclick=()=>setRate(1,nm,sl);
 try{if(localStorage.getItem('zhRate')==='1')setRate(1,nm,sl);}catch(_){}
 
 const sel=document.getElementById('day');
-fetch('lessons/index.json',{cache:'no-cache'}).then(r=>r.json()).then(list=>{
-  sel.innerHTML=list.map(x=>`<option value="${esc(x.date)}">${esc(x.date)} · ${esc(x.topic)}${x.chengyu?' · '+esc(x.chengyu):''}</option>`).join('');
-  const want=location.hash.slice(1);
-  if(list.some(x=>x.date===want))sel.value=want;
-  load(sel.value);
-}).catch(e=>{document.getElementById('lesson').innerHTML=`<p class="warn">Could not load the lesson list (${esc(e.message)}).</p>`;});
+let listKey='';
+// Load the lesson list. On first load, open the day in the URL or the newest.
+// On a refresh, if anything changed (a new lesson or an updated one), jump to the newest.
+function loadList(refresh){
+  return fetch('lessons/index.json',{cache:'no-cache'}).then(r=>r.json()).then(list=>{
+    const key=JSON.stringify(list);
+    if(refresh&&key===listKey)return;
+    listKey=key;
+    sel.innerHTML=list.map(x=>`<option value="${esc(x.date)}">${esc(x.date)} · ${esc(x.topic)}${x.chengyu?' · '+esc(x.chengyu):''}</option>`).join('');
+    const want=location.hash.slice(1);
+    if(!refresh&&list.some(x=>x.date===want))sel.value=want;
+    else if(refresh)history.replaceState(null,'',location.pathname);
+    load(sel.value);
+  }).catch(e=>{if(!refresh)document.getElementById('lesson').innerHTML=`<p class="warn">Could not load the lesson list (${esc(e.message)}).</p>`;});
+}
+loadList(false);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadList(true);});
 sel.onchange=()=>{history.replaceState(null,'','#'+sel.value);load(sel.value);};
 }
 </script>
