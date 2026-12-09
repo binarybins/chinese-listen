@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mandarin Listen Cards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#f2f2f2);--mut:light-dark(#5d5d5d,#a9a9a9);--red:light-dark(#d3251c,#ff5a4f);--jade:light-dark(#0f7a5c,#3fc79b);--card:light-dark(#f6f3f2,#1d1c1c);--line:light-dark(#e6dfdd,#2f2c2c)}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans SC",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1000px;margin:0 auto}
+h1{font:800 clamp(30px,6vw,44px)/1.05 Figtree,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:20px}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.seg button{font:600 15px Figtree,sans-serif;border:0;background:transparent;color:var(--ink);padding:10px 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+select{font:600 15px Figtree,"Noto Sans SC",sans-serif;min-height:44px;padding:8px 12px;border-radius:999px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink)}
+.warn{color:var(--red);font-size:14px;margin:0 0 14px}
+.passage{background:var(--red);color:#fff;border-radius:18px;padding:20px;margin-bottom:26px}
+.passage h2{font:700 15px Figtree,sans-serif;margin:0 0 10px;opacity:.9}
+.passage p{font:500 19px/1.9 "Noto Sans SC",sans-serif;margin:0 0 14px}
+.passage p span{border-radius:4px;transition:background .15s;cursor:pointer}
+.passage p span.on{background:rgba(255,255,255,.32)}
+.play{font:700 15px Figtree,sans-serif;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:999px;border:0;cursor:pointer}
+.passage .play{background:#fff;color:var(--red)}
+.play svg{width:18px;height:18px}
+h3{font:800 20px Figtree,sans-serif;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-bottom:28px}
+.card{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:left;color:var(--ink);cursor:pointer;width:100%}
+.card:hover{border-color:var(--red)}
+.card:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.card.on{border-color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
+.hz{font:900 34px/1.1 "Noto Sans SC",sans-serif;letter-spacing:.02em}
+.py{color:var(--jade);font-weight:600;font-size:17px}
+.en{grid-column:1/-1;color:var(--mut);font-size:15px}
+.ex{grid-column:1/-1;font:400 16px/1.6 "Noto Sans SC",sans-serif;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+.spk{grid-row:1/3;grid-column:2;width:48px;height:48px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center}
+.spk svg{width:22px;height:22px}
+.cy{border:2px solid var(--jade);border-radius:18px;padding:18px;margin-bottom:28px}
+.cy .card{background:transparent;border:0;padding:0}
+.dlg{margin:14px 0 0;padding:12px 0 0;border-top:1px dashed var(--line)}
+.dlg p{font:400 17px/1.7 "Noto Sans SC",sans-serif;margin:0 0 4px;cursor:pointer;border-radius:4px}
+.dlg p.on{background:light-dark(#dff3ec,#16352b)}
+.foot{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Hear today's words</h1>
+  <p class="sub">Tap a card to hear the word, its example line to hear the sentence, or any line of the reading or dialogues.</p>
+  <p class="warn" id="warn" hidden>Your phone has no Mandarin voice installed, so playback may sound wrong. On iPhone: Settings › Accessibility › Spoken Content › Voices › Chinese.</p>
+  <div class="bar">
+    <select id="day" aria-label="Lesson date"></select>
+    <div class="seg" role="group" aria-label="Speed">
+      <button id="slow" aria-pressed="true">Slow</button>
+      <button id="norm" aria-pressed="false">Normal</button>
+    </div>
+  </div>
+  <div id="lesson"><p class="sub">Loading…</p></div>
+  <p class="foot">Voices come from your phone's own text-to-speech, so they vary by device. If you hear nothing on iPhone, check the silent switch.</p>
+</div>
+
+<script>
+{
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const spk='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
+const playIcon='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
+const card=w=>`<div class="card" tabindex="0" role="button" data-say="${esc(w[0])}"><span class="hz">${esc(w[0])}</span><span class="spk">${spk}</span><span class="py">${esc(w[1])}</span><span class="en">${esc(w[2])}</span>${w[3]?`<span class="ex" data-say="${esc(w[3])}">${esc(w[3])}</span>`:""}</div>`;
+// Speak a dialogue line without its "A：" speaker label.
+const spoken=t=>t.replace(/^[A-Za-z甲乙]\s*[：:]\s*/,"");
+
+let rate=0.7,voice=null;
+const synth=window.speechSynthesis;
+function pickVoice(){
+  if(!synth)return;
+  const vs=synth.getVoices();
+  voice=vs.find(v=>/zh[-_]CN/i.test(v.lang))||vs.find(v=>/^zh/i.test(v.lang))||null;
+  document.getElementById('warn').hidden=!!voice||vs.length===0;
+}
+if(synth){pickVoice();synth.onvoiceschanged=pickVoice;}
+else{const w=document.getElementById('warn');w.textContent='This browser has no speech playback. Try Safari or Chrome.';w.hidden=false;}
+function say(text,onend,onstart){
+  if(!synth)return;
+  const u=new SpeechSynthesisUtterance(spoken(text));
+  u.lang='zh-CN';u.rate=rate;if(voice)u.voice=voice;
+  u.onstart=()=>onstart&&onstart();
+  u.onend=u.onerror=()=>onend&&onend();
+  if(synth.paused)synth.resume();
+  synth.speak(u);
+}
+const stopAll=()=>{if(synth&&(synth.speaking||synth.pending))synth.cancel();};
+const clearOn=()=>document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));
+function playSeq(els){stopAll();clearOn();els.forEach(el=>say(el.textContent,()=>el.classList.remove('on'),()=>{clearOn();el.classList.add('on');}));}
+
+function render(L){
+  const passage=(L.sentences||[]).map(s=>`<span data-say="${esc(s)}">${esc(s)}</span>`).join('');
+  let cy='';
+  if(L.chengyu&&L.chengyu[0]){
+    const d=(L.dialogues||[]).map((g,i)=>`<div class="dlg" data-g="${i}">${g.map(l=>`<p data-say="${esc(l)}">${esc(l)}</p>`).join('')}<button class="play" data-play="${i}">${playIcon}<span>Play dialogue ${i+1}</span></button></div>`).join('');
+    cy=`<h3>成语 Chengyu of the day</h3><div class="cy">${card(L.chengyu)}${d}</div>`;
+  }
+  document.getElementById('lesson').innerHTML=`
+    <section class="passage"><h2>阅读 · ${esc(L.topic)}</h2><p id="pass">${passage}</p>
+      <button class="play" id="playPass">${playIcon}<span>Play passage</span></button></section>
+    ${cy}
+    <h3>生词 New words</h3><div class="grid">${(L.newWords||[]).map(card).join('')}</div>
+    <h3>复习 Review</h3><div class="grid">${(L.review||[]).map(card).join('')}</div>`;
+}
+
+async function load(day){
+  stopAll();
+  const el=document.getElementById('lesson');
+  try{
+    const r=await fetch(`lessons/${day}.json`,{cache:'no-cache'});
+    if(!r.ok)throw new Error(r.status);
+    render(await r.json());
+  }catch(e){el.innerHTML=`<p class="warn">Could not load the lesson for ${esc(day)} (${esc(e.message)}).</p>`;}
+}
+
+document.addEventListener('click',e=>{
+  if(e.target.closest('#playPass'))return playSeq([...document.querySelectorAll('#pass span')]);
+  const pb=e.target.closest('[data-play]');
+  if(pb)return playSeq([...document.querySelectorAll(`.dlg[data-g="${pb.dataset.play}"] p`)]);
+  const t=e.target.closest('[data-say]');if(!t)return;
+  stopAll();clearOn();
+  const hl=t.closest('.card')||t;hl.classList.add('on');
+  say(t.dataset.say,()=>hl.classList.remove('on'));
+});
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('card')){e.preventDefault();e.target.click();}
+});
+
+const setRate=(r,on,off)=>{rate=r;on.setAttribute('aria-pressed','true');off.setAttribute('aria-pressed','false');try{localStorage.setItem('zhRate',String(r))}catch(_){}};
+const sl=document.getElementById('slow'),nm=document.getElementById('norm');
+sl.onclick=()=>setRate(0.7,sl,nm);nm.onclick=()=>setRate(1,nm,sl);
+try{if(localStorage.getItem('zhRate')==='1')setRate(1,nm,sl);}catch(_){}
+
+const sel=document.getElementById('day');
+fetch('lessons/index.json',{cache:'no-cache'}).then(r=>r.json()).then(list=>{
+  sel.innerHTML=list.map(x=>`<option value="${esc(x.date)}">${esc(x.date)} · ${esc(x.topic)}${x.chengyu?' · '+esc(x.chengyu):''}</option>`).join('');
+  const want=location.hash.slice(1);
+  if(list.some(x=>x.date===want))sel.value=want;
+  load(sel.value);
+}).catch(e=>{document.getElementById('lesson').innerHTML=`<p class="warn">Could not load the lesson list (${esc(e.message)}).</p>`;});
+sel.onchange=()=>{history.replaceState(null,'','#'+sel.value);load(sel.value);};
+}
+</script>
+</body>
+</html>
